@@ -58,9 +58,8 @@ const HOUR_BLOCKS_COUNT = 30;
 const DAY_BLOCK_COUNT = 720;
 const MINUTE_BLOCK_COUNT = 0.5;
 const FILE_SIZE_LIMITATION = 150000;
-const UPLOAD_API_URL = 'https://tmpfiles.org/api/v1/upload';
-const FILE_URL_PREVIEW_BEFORE_IPFS = 'https://tmpfiles.org/dl/';
-const FILE_TO_SEND_PREFIX = 'https://tmpfiles.org/';
+// TUS server used as temporary storage, must match "tmpStorageUrl" in the backend config
+const TMP_STORAGE_URL = (process.env.REACT_APP_TMP_STORAGE_URL || 'https://tusd.tusdemo.net/files/').replace(/\/*$/, '/');
 const TMP_PREFIX = 'tmpfile:'
 const TICKET_PRICES = [0.25, 0.5, 1, 3, 5];
 const DEADLINE_LIMIT = 365 * DAY_BLOCK_COUNT;
@@ -84,9 +83,7 @@ export {
     DAY_BLOCK_COUNT,
     MINUTE_BLOCK_COUNT,
     FILE_SIZE_LIMITATION,
-    UPLOAD_API_URL,
-    FILE_URL_PREVIEW_BEFORE_IPFS,
-    FILE_TO_SEND_PREFIX,
+    TMP_STORAGE_URL,
     TMP_PREFIX,
     TICKET_PRICES,
     DEADLINE_LIMIT,

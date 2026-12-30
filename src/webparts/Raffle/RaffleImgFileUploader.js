@@ -1,38 +1,52 @@
-import { memo, useState } from "react";
+import { useState } from "react";
 import * as constant from "../../statics";
 import preview from '../../assets/img/preview.png';
 import { toast } from "react-toastify";
+import { Upload } from "tus-js-client";
 
 const isFileImage = (file) => {
     return file && file['type'].split('/')[0] === 'image';
 }
 
+const uploadToTmpStorage = (file) => new Promise((resolve, reject) => {
+    const upload = new Upload(file, {
+        endpoint: constant.TMP_STORAGE_URL,
+        retryDelays: [0, 1000, 3000, 5000],
+        // always create a new upload, a previously stored one may be expired
+        storeFingerprintForResuming: false,
+        metadata: { filename: file.name, filetype: file.type },
+        onError: reject,
+        onSuccess: () => resolve(upload.url),
+    });
+    upload.start();
+})
+
 const RaffleImgFileUploader = ({setValid, setValue, url}) => {
     const [loading, setLoading] = useState(false)
-    const upload_file = (e) => {
+    const upload_file = async (e) => {
         const file_value = e.target.files[0]
-        if (!loading) {
-            debugger
-            if(!isFileImage(file_value)){
-                toast("File type is not supported.")
-            }else if(file_value.size > constant.FILE_SIZE_LIMITATION) {
-                toast("File is too big")
-            }else{
-                setLoading(true)
-                let form = new FormData();
-                form.append('file', file_value);
-                return fetch(constant.UPLOAD_API_URL, {
-                    method: 'POST',
-                    body: form,
-                }).catch(res => {
-                    console.log(res)
-                    toast(res)
-                }).then(res => res.json()).then(res => {
-                    debugger
-                    setValue(`${constant.TMP_PREFIX}${res.data.url.substring(constant.FILE_TO_SEND_PREFIX.length)}`)
-                    setLoading(false)
-                })
-            }
+        // lets the user select the same file again after a failure
+        e.target.value = ''
+        if (loading || !file_value) return
+        if (!isFileImage(file_value)) {
+            toast("File type is not supported.")
+            return
+        }
+        if (file_value.size > constant.FILE_SIZE_LIMITATION) {
+            toast("File is too big")
+            return
+        }
+        setLoading(true)
+        try {
+            const fileUrl = await uploadToTmpStorage(file_value)
+            if (!fileUrl.startsWith(constant.TMP_STORAGE_URL))
+                throw new Error(`Unexpected upload url ${fileUrl}`)
+            setValue(`${constant.TMP_PREFIX}${fileUrl.substring(constant.TMP_STORAGE_URL.length)}`)
+        } catch (error) {
+            console.error(error)
+            toast("Uploading the image failed. Please try again.")
+        } finally {
+            setLoading(false)
         }
     }
     setValid(!loading)
@@ -48,7 +62,7 @@ const RaffleImgFileUploader = ({setValid, setValue, url}) => {
                             onChange={upload_file}/>
                     </label>
                     <img
-                        src={url ? `${constant.FILE_URL_PREVIEW_BEFORE_IPFS}${url.substring(constant.TMP_PREFIX.length)}` : preview}
+                        src={url ? `${constant.TMP_STORAGE_URL}${url.substring(constant.TMP_PREFIX.length)}` : preview}
                         className='image-preview'
                         alt='raffle image preview'/>
                 </div>
